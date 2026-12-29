@@ -39,6 +39,28 @@ class SsdpDiscovery @Inject constructor(
             "urn:dial-multiscreen-org:service:dial:1",
             "urn:samsung.com:device:RemoteControlReceiver:1"
         )
+
+    fun buildMSearch(st: String, mxSeconds: Int = 1): String = buildString {
+        append("M-SEARCH * HTTP/1.1\r\n")
+        append("HOST: $SSDP_ADDRESS:$SSDP_PORT\r\n")
+        append("MAN: \"ssdp:discover\"\r\n")
+        append("MX: $mxSeconds\r\n")
+        append("ST: $st\r\n")
+        append("\r\n")
+    }
+
+    fun parseHeaders(raw: String): Map<String, String> {
+        val result = LinkedHashMap<String, String>()
+        raw.lineSequence().drop(1).forEach { line ->
+            val idx = line.indexOf(':')
+            if (idx > 0) {
+                val key = line.substring(0, idx).trim().lowercase()
+                val value = line.substring(idx + 1).trim()
+                if (key.isNotEmpty()) result[key] = value
+            }
+        }
+        return result
+    }
     }
 
     suspend fun discover(timeoutMs: Long = 4_000): DiscoveryResult = withContext(Dispatchers.IO) {
@@ -167,28 +189,6 @@ class SsdpDiscovery @Inject constructor(
             runCatching { lock?.release() }
         }
         found.values.toList()
-    }
-
-    fun buildMSearch(st: String, mxSeconds: Int = 1): String = buildString {
-        append("M-SEARCH * HTTP/1.1\r\n")
-        append("HOST: $SSDP_ADDRESS:$SSDP_PORT\r\n")
-        append("MAN: \"ssdp:discover\"\r\n")
-        append("MX: $mxSeconds\r\n")
-        append("ST: $st\r\n")
-        append("\r\n")
-    }
-
-    fun parseHeaders(raw: String): Map<String, String> {
-        val result = LinkedHashMap<String, String>()
-        raw.lineSequence().drop(1).forEach { line ->
-            val idx = line.indexOf(':')
-            if (idx > 0) {
-                val key = line.substring(0, idx).trim().lowercase()
-                val value = line.substring(idx + 1).trim()
-                if (key.isNotEmpty()) result[key] = value
-            }
-        }
-        return result
     }
 
     fun fetchDescription(location: String): String? = runCatching {
