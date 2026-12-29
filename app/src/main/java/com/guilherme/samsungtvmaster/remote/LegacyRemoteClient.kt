@@ -107,7 +107,7 @@ class LegacyRemoteClient {
 
     suspend fun sendKey(keyName: String, keyIntervalMs: Long = 200): KeySendResult =
         withContext(Dispatchers.IO) {
-            mutex.withLock {
+            mutex.withLock<KeySendResult> {
                 val s = socket ?: return@withLock KeySendResult.Rejected("Sem conexão com a TV")
                 try {
                     s.getOutputStream().write(LegacyProtocol.key(keyName))
@@ -115,7 +115,7 @@ class LegacyRemoteClient {
                     val response = readResponse(s.getInputStream())
                     delay(keyIntervalMs)
                     when (response) {
-                        is LegacyResponse.ControlAccepted -> KeySendResult.Accepted(response.tvName)
+                        is LegacyResponse.ControlAccepted, is LegacyResponse.AccessGranted -> KeySendResult.Accepted(response.tvName)
                         is LegacyResponse.AccessDenied -> {
                             closeLocked()
                             KeySendResult.Rejected("A TV recusou o comando (acesso revogado?)", connectionLost = true)
