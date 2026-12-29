@@ -24,6 +24,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,9 +34,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.guilherme.samsungtvmaster.core.TvDevice
+import com.guilherme.samsungtvmaster.discovery.LocalNetworkInfo
 import com.guilherme.samsungtvmaster.ui.MainViewModel
 import com.guilherme.samsungtvmaster.ui.UiState
 import com.guilherme.samsungtvmaster.ui.components.ScreenTitle
@@ -47,6 +51,16 @@ fun DevicesScreen(state: UiState, vm: MainViewModel) {
     var ip by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
     var mac by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    var pendingDiscover by remember { mutableStateOf(false) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        if (pendingDiscover) {
+            pendingDiscover = false
+            vm.discover()
+        }
+    }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -60,12 +74,24 @@ fun DevicesScreen(state: UiState, vm: MainViewModel) {
                 if (state.discovering) CircularProgressIndicator(modifier = Modifier.width(20.dp), strokeWidth = 2.dp)
             }) {
                 Text(
-                    "Envia M-SEARCH em 239.255.255.250:1900, lê o XML de descrição de cada resposta e filtra TVs Samsung e renderers de mídia. Requer celular e TV no mesmo Wi-Fi.",
+                    "Envia M-SEARCH em 239.255.255.250:1900, lê o XML de descrição de cada resposta e filtra TVs Samsung e renderers de mídia. Se o SSDP não responder, varre a sub-rede em TCP 55000/9197. Requer celular e TV no mesmo Wi-Fi; Bluetooth não é usado nem necessário.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(10.dp))
-                Button(onClick = { vm.discover() }, enabled = !state.discovering, modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = {
+                        val missing = LocalNetworkInfo.missingRuntimePermissions(context)
+                        if (missing.isEmpty()) {
+                            vm.discover()
+                        } else {
+                            pendingDiscover = true
+                            permissionLauncher.launch(missing.toTypedArray())
+                        }
+                    },
+                    enabled = !state.discovering,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Icon(Icons.Rounded.Refresh, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
                     Text(if (state.discovering) "Procurando…" else "Procurar TVs")

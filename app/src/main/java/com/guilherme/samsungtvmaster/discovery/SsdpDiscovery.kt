@@ -7,6 +7,10 @@ import com.guilherme.samsungtvmaster.core.DiscoveryResult
 import com.guilherme.samsungtvmaster.core.TvDevice
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -14,6 +18,7 @@ import java.net.DatagramPacket
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.MulticastSocket
+import java.net.Socket
 import java.net.SocketTimeoutException
 import javax.inject.Inject
 
@@ -66,7 +71,11 @@ class SsdpDiscovery @Inject constructor(
     suspend fun discover(timeoutMs: Long = 4_000): DiscoveryResult = withContext(Dispatchers.IO) {
         val started = System.currentTimeMillis()
         val messages = mutableListOf<String>()
-        val raw = searchRaw(timeoutMs = timeoutMs, messages = messages)
+        val unicastTargets = buildList {
+            add("255.255.255.255")
+            LocalNetworkInfo.current(context).broadcast?.let { add(it) }
+        }.distinct()
+        val raw = searchRaw(timeoutMs = timeoutMs, unicastTargets = unicastTargets, messages = messages)
         val byUdn = LinkedHashMap<String, TvDevice>()
         for (resp in raw) {
             val location = resp.location ?: continue
@@ -101,6 +110,11 @@ class SsdpDiscovery @Inject constructor(
                 byUdn[device.udn] = device
             }
         }
+        if (byUdn.isEmpty()) {
+            for (device in scanFallback(messages)) {
+                byUdn[device.udn] = device
+            }
+        }
         if (raw.isEmpty()) messages += "Nenhuma resposta SSDP recebida em ${timeoutMs}ms."
         DiscoveryResult(
             devices = byUdn.values.sortedWith(compareBy({ !it.isRenderer }, { it.displayName })),
@@ -127,6 +141,7 @@ class SsdpDiscovery @Inject constructor(
         try {
             socket = MulticastSocket(null).apply {
                 reuseAddress = true
+                runCatching { setBroadcast(true) }
                 soTimeout = 350
                 bind(InetSocketAddress(0))
                 try {
@@ -190,6 +205,77 @@ class SsdpDiscovery @Inject constructor(
         }
         found.values.toList()
     }
+
+    /**
+     * Fallback quando multicast/SSDP não responde (roteador com isolamento, permissão
+     * ou multicast filtrado): varredura TCP curta na sub-rede do celular.
+     */
+    private suspend fun scanFallback(messages: MutableList<String>): List<TvDevice> =
+        withContext(Dispatchers.IO) {
+            val info = LocalNetworkInfo.current(context)
+            val hosts = LocalNetworkInfo.subnetHosts(info, maxHosts = 512)
+            if (hosts.isEmpty()) {
+                messages += "Varredura TCP ignorada: IP/sub-rede do celular não identificado (Wi-Fi conectado?)."
+                return@withContext emptyList()
+            }
+            messages += "SSDP sem resposta: varrendo ${hosts.size} hosts da sub-rede em TCP 55000/9197…"
+            val semaphore = Semaphore(48)
+            val devices = hosts.map { host ->
+                async { semaphore.withPermit { probeTvHost(host) } }
+            }.awaitAll().filterNotNull()
+            if (devices.isNotEmpty()) {
+                messages += "Varredura TCP encontrou ${devices.size} host(s) com porta de TV aberta."
+            }
+            devices
+        }
+
+    private fun probeTvHost(ip: String): TvDevice? {
+        val legacyOpen = tcpPortOpen(ip, 55000, timeoutMs = 350)
+        val dmrOpen = tcpPortOpen(ip, 9197, timeoutMs = 350)
+        if (!legacyOpen && !dmrOpen) return null
+
+        val location = "http://$ip:9197/dmr"
+        if (dmrOpen) {
+            val desc = fetchDescription(location)?.let(DeviceDescriptionParser::parse)
+            if (desc != null) {
+                return TvDevice(
+                    udn = desc.udn.ifBlank { "scan:$ip" },
+                    name = desc.friendlyName,
+                    model = desc.modelName,
+                    manufacturer = desc.manufacturer,
+                    ip = ip,
+                    mac = desc.mac,
+                    location = location,
+                    source = DeviceSource.SCAN,
+                    lastSeen = System.currentTimeMillis(),
+                    isRenderer = desc.isRenderer,
+                    avTransportControlUrl = DeviceDescriptionParser.resolveUrl(location, desc.avTransportControlUrl),
+                    renderingControlUrl = DeviceDescriptionParser.resolveUrl(location, desc.renderingControlUrl)
+                )
+            }
+        }
+        if (legacyOpen || dmrOpen) {
+            return TvDevice(
+                udn = "scan:$ip",
+                name = "TV candidata ($ip)",
+                model = "",
+                manufacturer = "",
+                ip = ip,
+                location = if (dmrOpen) location else null,
+                source = DeviceSource.SCAN,
+                lastSeen = System.currentTimeMillis(),
+                isRenderer = dmrOpen
+            )
+        }
+        return null
+    }
+
+    private fun tcpPortOpen(ip: String, port: Int, timeoutMs: Int): Boolean = runCatching {
+        Socket().use { socket ->
+            socket.connect(InetSocketAddress(InetAddress.getByName(ip), port), timeoutMs)
+            true
+        }
+    }.getOrDefault(false)
 
     fun fetchDescription(location: String): String? = runCatching {
         val request = Request.Builder().url(location).get().build()

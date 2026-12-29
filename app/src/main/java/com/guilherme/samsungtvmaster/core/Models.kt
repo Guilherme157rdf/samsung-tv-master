@@ -2,7 +2,8 @@ package com.guilherme.samsungtvmaster.core
 
 enum class DeviceSource(val label: String) {
     SSDP("SSDP/UPnP"),
-    MANUAL("Manual")
+    MANUAL("Manual"),
+    SCAN("Varredura TCP")
 }
 
 data class TvDevice(

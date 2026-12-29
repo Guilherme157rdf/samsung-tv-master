@@ -16,7 +16,7 @@ Esses testes não tocam rede nem TV: provam a codificação/decodificação e os
 
 Nenhum teste foi executado em uma UN32J4300 real; o aparelho não estava acessível na rede do ambiente de desenvolvimento (`No route to host` em 55000/8001/8002/8080/9197/1900). Use o roteiro em `COMPATIBILITY.md` e a tela **Diagnóstico**:
 
-1. **Diagnóstico rápido**: portas TCP 55000/8001/8002/9197/8080, API Tizen, SSDP, descrição UPnP, MAC via ARP.
+1. **Diagnóstico rápido**: rede do celular (Wi-Fi/permissões/sub-rede), portas TCP 55000/8001/8002/9197/8080, API Tizen, SSDP, descrição UPnP, MAC via ARP. Sem SSDP, **Procurar TVs** cai para varredura TCP da sub-rede.
 2. **Diagnóstico completo**: inclui handshake legado (a TV mostra o pedido de autorização).
 3. **Controle**: aceitar na TV e enviar VOL+, MENU, RETURN, navegação.
 4. **Smart Hub**: `KEY_CONTENTS`.

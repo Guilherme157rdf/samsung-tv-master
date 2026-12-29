@@ -21,7 +21,7 @@ Modelo alvo: **UN32J4300AGXZD** — J Series 2015, 1366×768, Smart Hub, Samsung
 | Controle remoto (teclas, D-pad, volume, canais, dígitos, cores) | **Provável** | Protocolo legado TCP 55000 (formato `samsungctl`), pacotes `KEY_*`; bytes de referência cobertos por testes | Conectar, aceitar na TV e enviar teclas pelo Controle |
 | Desligar (`KEY_POWEROFF`) | **Provável** | Mesma sessão legada | Tecla Desligar com a TV ligada |
 | Ligar por Wake-on-LAN | **Experimental** | Magic packet UDP broadcast; exige MAC e WOL habilitado/standby com rede ativa; modelos de entrada podem não ter | Salvar MAC, desligar a TV, enviar WOL; diagnóstico mostra o MAC obtido via ARP |
-| Descoberta SSDP/UPnP | **Provável** | M-SEARCH em 239.255.255.250:1900 + leitura do XML de descrição | Dispositivos → Procurar TVs |
+| Descoberta SSDP/UPnP | **Provável** | M-SEARCH em 239.255.255.250:1900 + broadcast da sub-rede + leitura do XML de descrição; fallback de varredura TCP 55000/9197 | Dispositivos → Procurar TVs |
 | Cadastro manual por IP | **Confirmado** | Não depende da TV | Adicionar IP manualmente |
 | Smart Hub / Samsung Apps (abrir) | **Provável** | Tecla `KEY_CONTENTS`/`KEY_SMART_HUB` no protocolo legado | Botão Smart Hub |
 | Mídia DLNA (celular → TV) | **Provável** | DMR UPnP (AVTransport/RenderingControl) + servidor HTTP local com Range; caminho padrão `:9197/dmr/control/` | Diagnóstico mostra `DMR=sim`; testar MP4 H.264/AAC |
@@ -41,7 +41,7 @@ Modelo alvo: **UN32J4300AGXZD** — J Series 2015, 1366×768, Smart Hub, Samsung
 
 ## Roteiro de validação na sua TV
 
-1. Rode **Diagnóstico rápido**: anote TCP 55000, TCP 8001/8002, 9197, SSDP e XML UPnP.
+1. Rode **Diagnóstico rápido**: confirme a primeira checagem de rede do celular (Wi-Fi, permissões, mesma sub-rede) e anote TCP 55000, TCP 8001/8002, 9197, SSDP e XML UPnP.
 2. Se 55000 abrir, rode **Diagnóstico completo** e aceite o pedido na TV; o handshake diz se o formato legado foi aceito.
 3. Conecte e envie teclas simples (VOL+, HOME/MENU, RETURN).
 4. Teste Smart Hub (`KEY_CONTENTS`).

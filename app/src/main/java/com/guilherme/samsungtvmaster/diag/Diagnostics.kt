@@ -1,10 +1,13 @@
 package com.guilherme.samsungtvmaster.diag
 
+import android.content.Context
 import com.guilherme.samsungtvmaster.core.CheckStatus
 import com.guilherme.samsungtvmaster.core.DiagnosticCheck
 import com.guilherme.samsungtvmaster.core.DiagnosticReport
 import com.guilherme.samsungtvmaster.discovery.DeviceDescriptionParser
+import com.guilherme.samsungtvmaster.discovery.LocalNetworkInfo
 import com.guilherme.samsungtvmaster.discovery.SsdpDiscovery
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.guilherme.samsungtvmaster.remote.ConnectResult
 import com.guilherme.samsungtvmaster.remote.LegacyRemoteClient
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +25,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class Diagnostics @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val okHttp: OkHttpClient,
     private val ssdp: SsdpDiscovery
 ) {
@@ -34,6 +38,9 @@ class Diagnostics @Inject constructor(
     ): DiagnosticReport {
         val cleanIp = ip.trim()
         val checks = mutableListOf<DiagnosticCheck>()
+
+        onProgress("Verificando Wi-Fi, permissões e sub-rede do celular…")
+        checks += checkLocalNetwork(cleanIp)
 
         onProgress("Testando portas TCP…")
         for (port in TCP_PORTS) {
@@ -97,6 +104,50 @@ class Diagnostics @Inject constructor(
             tvName = tvName,
             model = model,
             mac = mac
+        )
+    }
+
+    private fun checkLocalNetwork(targetIp: String): DiagnosticCheck {
+        val info = LocalNetworkInfo.current(context)
+        val sameSubnet = LocalNetworkInfo.sameSubnet(info, targetIp)
+        val permissionText = if (info.wifiAccessGranted) {
+            "permissões Wi-Fi/localização concedidas"
+        } else {
+            "permissão Wi-Fi/localização negada ou não pedida (NEARBY_WIFI_DEVICES/Localização)"
+        }
+        val detail = buildString {
+            append(if (info.hasNetwork) "Rede ativa" else "Sem rede ativa")
+            append(if (info.isWifi) " por Wi-Fi" else " (não é Wi-Fi)")
+            if (!info.ssid.isNullOrBlank()) append("; SSID=${info.ssid}")
+            if (!info.ip.isNullOrBlank()) {
+                append("; IP do celular=${info.ip}")
+                info.prefixLength?.let { append("/$it") }
+            }
+            info.gateway?.let { append("; gateway=$it") }
+            info.broadcast?.let { append("; broadcast=$it") }
+            append("; $permissionText")
+            append(
+                when (sameSubnet) {
+                    true -> "; TV $targetIp está na mesma sub-rede do celular"
+                    false -> "; ATENÇÃO: TV $targetIp está em outra sub-rede — não vai conectar por IP direto"
+                    null -> "; não foi possível confirmar a sub-rede"
+                }
+            )
+            if (!info.wifiAccessGranted) {
+                append(". Reabra o app e aceite as permissões de Wi-Fi/localização; Bluetooth não é necessário.")
+            }
+        }
+        val status = when {
+            !info.hasNetwork || info.ip.isNullOrBlank() -> CheckStatus.FALHOU
+            sameSubnet == false -> CheckStatus.FALHOU
+            info.isWifi && info.wifiAccessGranted && sameSubnet == true -> CheckStatus.OK
+            else -> CheckStatus.INCONCLUSIVO
+        }
+        return DiagnosticCheck(
+            name = "Rede do celular (Wi-Fi/permissões)",
+            target = "Android • alvo $targetIp",
+            status = status,
+            detail = detail
         )
     }
 

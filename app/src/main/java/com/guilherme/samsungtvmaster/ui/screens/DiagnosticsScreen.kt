@@ -86,7 +86,7 @@ fun DiagnosticsScreen(state: UiState, vm: MainViewModel, goBack: () -> Unit) {
                         if (state.runningDiagnostics) CircularProgressIndicator(modifier = Modifier.width(20.dp), strokeWidth = 2.dp)
                     }) {
                         Text(
-                            "O diagnóstico testa TCP 55000/8001/8002/9197/8080, API Tizen, SSDP, XML UPnP e, opcionalmente, o handshake legado. " +
+                            "O diagnóstico primeiro mostra a rede do celular (Wi-Fi, permissões, IP/sub-rede) e depois testa TCP 55000/8001/8002/9197/8080, API Tizen, SSDP, XML UPnP e, opcionalmente, o handshake legado. " +
                                 "O handshake completo faz a TV mostrar o pedido de autorização (até 25 s) e não envia nenhuma tecla.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -208,6 +208,11 @@ private fun diagnose(report: DiagnosticReport): List<String> {
     if (dmr != null) {
         lines += if (dmr.detail.contains("DMR=sim")) "DMR anunciado no XML UPnP: envio DLNA provável (teste com MP4 H.264/AAC)."
         else "DMR não apareceu no XML UPnP: o envio DLNA pode falhar; o app ainda tenta a porta 9197."
+    }
+
+    val network = report.checks.firstOrNull { it.name == "Rede do celular (Wi-Fi/permissões)" }
+    if (network != null) {
+        lines += "Rede do celular: ${network.status.label} — ${network.detail}"
     }
 
     if (macOk) lines += "MAC obtido; ele é salvo no dispositivo para Wake-on-LAN (experimental)."

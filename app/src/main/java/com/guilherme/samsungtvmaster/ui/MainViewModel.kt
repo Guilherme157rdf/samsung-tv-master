@@ -147,8 +147,24 @@ class MainViewModel @Inject constructor(
                     renderingControlUrl = device.renderingControlUrl ?: old.renderingControlUrl,
                     lastSeen = System.currentTimeMillis()
                 )
-            } else if (result.none { it.udn == device.udn }) {
-                result.add(device)
+            } else {
+                val sameIpIdx = result.indexOfFirst { it.ip == device.ip && it.source == DeviceSource.MANUAL }
+                if (sameIpIdx >= 0 && device.source == DeviceSource.SCAN) {
+                    val old = result[sameIpIdx]
+                    result[sameIpIdx] = old.copy(
+                        name = if (device.name.startsWith("TV candidata")) old.name else device.name.ifBlank { old.name },
+                        model = device.model.ifBlank { old.model },
+                        manufacturer = device.manufacturer.ifBlank { old.manufacturer },
+                        mac = device.mac ?: old.mac,
+                        location = device.location ?: old.location,
+                        isRenderer = device.isRenderer || old.isRenderer,
+                        avTransportControlUrl = device.avTransportControlUrl ?: old.avTransportControlUrl,
+                        renderingControlUrl = device.renderingControlUrl ?: old.renderingControlUrl,
+                        lastSeen = System.currentTimeMillis()
+                    )
+                } else if (result.none { it.udn == device.udn }) {
+                    result.add(device)
+                }
             }
         }
         return result.sortedWith(compareBy({ it.source.ordinal }, { !it.isRenderer }, { it.displayName }))
