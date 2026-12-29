@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- TV body -->
+    <path
+        android:fillColor="#0B1324"
+        android:pathData="M0,0h108v108h-108z" />
+    <!-- Screen with rounded corners -->
+    <path
+        android:fillColor="#7CD4FD"
+        android:pathData="M28,34h52a6,6 0 0,1 6,6v26a6,6 0 0,1 -6,6h-52a6,6 0 0,1 -6,-6v-26a6,6 0 0,1 6,-6z" />
+    <!-- Inner screen -->
+    <path
+        android:fillColor="#0B1324"
+        android:pathData="M28,39h52v27h-52z" />
+    <!-- Remote signal waves -->
+    <path
+        android:fillColor="#FFB86B"
+        android:pathData="M54,52m-5,0a5,5 0 1,0 10,0a5,5 0 1,0 -10,0" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M46,52a8,8 0 0,1 16,0a8,8 0 0,1 -16,0zm3,0a5,5 0 0,0 10,0a5,5 0 0,0 -10,0z" />
+    <!-- Stand -->
+    <path
+        android:fillColor="#7CD4FD"
+        android:pathData="M44,77h20v4h-20z" />
+    <path
+        android:fillColor="#7CD4FD"
+        android:pathData="M34,81h40v4h-40z" />
+</vector>
