@@ -115,7 +115,8 @@ class LegacyRemoteClient {
                     val response = readResponse(s.getInputStream())
                     delay(keyIntervalMs)
                     when (response) {
-                        is LegacyResponse.ControlAccepted, is LegacyResponse.AccessGranted -> KeySendResult.Accepted(response.tvName)
+                        is LegacyResponse.ControlAccepted -> KeySendResult.Accepted(response.tvName)
+                        is LegacyResponse.AccessGranted -> KeySendResult.Accepted(response.tvName)
                         is LegacyResponse.AccessDenied -> {
                             closeLocked()
                             KeySendResult.Rejected("A TV recusou o comando (acesso revogado?)", connectionLost = true)
