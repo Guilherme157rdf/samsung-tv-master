@@ -39,13 +39,13 @@ class LegacyProtocolTest {
         assertEquals(22, packet.size)
         assertEquals("0000000c00", hex(packet.copyOfRange(5, 10)))
         assertEquals("S0VZX0VOVEVS", String(packet.copyOfRange(10, 22), Charsets.US_ASCII))
-        assertEquals("0000000c00", hex(packet.copyOfRange(0, 5)))
+        assertEquals("0000001100", hex(packet.copyOfRange(0, 5)))
     }
 
     @Test
     fun `parser returns AccessGranted with tv name`() {
-        // header 00 00 00, tvNameLen=02 00, "TV", responseLen=04 00, 64 00 01 00
-        val raw = bytes("00000002005456040064000100")
+        // [1 byte header][tvNameLen=02 00] "TV" [responseLen=04 00] 64 00 01 00
+        val raw = bytes("0002005456040064000100")
         val parsed = LegacyResponseParser.parse(raw)
         assertTrue(parsed is LegacyResponse.AccessGranted)
         assertEquals("TV", (parsed as LegacyResponse.AccessGranted).tvName)
@@ -53,28 +53,28 @@ class LegacyProtocolTest {
 
     @Test
     fun `parser returns AccessDenied`() {
-        val raw = bytes("00000002005456040064000000")
+        val raw = bytes("0002005456040064000000")
         val parsed = LegacyResponseParser.parse(raw)
         assertTrue(parsed is LegacyResponse.AccessDenied)
     }
 
     @Test
     fun `parser returns ControlAccepted`() {
-        val raw = bytes("00000002005456040000000000")
+        val raw = bytes("0002005456040000000000")
         val parsed = LegacyResponseParser.parse(raw)
         assertTrue(parsed is LegacyResponse.ControlAccepted)
     }
 
     @Test
     fun `parser returns AuthorizationPending for 0x0a`() {
-        val raw = bytes("00000001005401000a")
+        val raw = bytes("0001005401000a")
         val parsed = LegacyResponseParser.parse(raw, isHandshake = true)
         assertTrue(parsed is LegacyResponse.AuthorizationPending)
     }
 
     @Test
     fun `parser returns AuthorizationCancelled for 0x65`() {
-        val raw = bytes("000000010054010065")
+        val raw = bytes("00010054010065")
         val parsed = LegacyResponseParser.parse(raw, isHandshake = true)
         assertTrue(parsed is LegacyResponse.AuthorizationCancelled)
     }
@@ -85,12 +85,12 @@ class LegacyProtocolTest {
         // declares tvNameLen 10 but only 2 bytes follow
         assertTrue(LegacyResponseParser.parse(bytes("0000000a0000")) is LegacyResponse.Malformed)
         // declares responseLen 4 but has 1 byte
-        assertTrue(LegacyResponseParser.parse(bytes("0000000000040000")) is LegacyResponse.Malformed)
+        assertTrue(LegacyResponseParser.parse(bytes("000000040000")) is LegacyResponse.Malformed)
     }
 
     @Test
     fun `parser returns Unknown for unrecognized body`() {
-        val raw = bytes("000000020054560400deadbeef")
+        val raw = bytes("00020054560400deadbeef")
         val parsed = LegacyResponseParser.parse(raw)
         assertTrue(parsed is LegacyResponse.Unknown)
         assertEquals(0xde, (parsed as LegacyResponse.Unknown).code)
